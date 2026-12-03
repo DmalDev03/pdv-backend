@@ -1,0 +1,1 @@
+router.get('/', produtosController.listar);
