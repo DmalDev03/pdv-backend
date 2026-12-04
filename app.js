@@ -66,6 +66,12 @@ app.use(express.json());
 //     res.json(produtos);
 // });
 
+// Importar rotas
+const produtosRoutes = require('./src/routes/produtos.routes');
+
+// Registrar rotas
+app.use('/produtos', produtosRoutes);
+
 // Iniciar servidor
 const PORT = 3000;
 
