@@ -1,4 +1,4 @@
-// Lista de produtos
+
 const produtos = [
     {
         id: 1,
@@ -51,3 +51,11 @@ const produtos = [
         img: ''
     }
 ];
+
+function listarTodos() {
+    return produtos;
+}
+
+module.exports = {
+    listarTodos
+};
