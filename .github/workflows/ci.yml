@@ -44,7 +44,7 @@ jobs:
                 git reset --hard "origin/$BRANCH"
             else
                 echo "Clonando projeto..."
-                git clone -b "$BRANCH" https://github.com/LucasGabriel012/pdv-front.git "$DEPLOY_DIR"
+                git clone -b "$BRANCH" https://github.com/DmalDev03/pdv-backend.git "$DEPLOY_DIR"
                 cd "$DEPLOY_DIR"
             fi
 
