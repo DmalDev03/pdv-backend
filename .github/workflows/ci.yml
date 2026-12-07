@@ -25,10 +25,10 @@ jobs:
 
           script: |
             if [ "${{ github.ref_name }}" = "main" ]; then
-                DEPLOY_DIR="/var/www/html/production/pdv"
+                DEPLOY_DIR="/var/www/html/production/pdv-back"
                 BRANCH="main"
             elif [ "${{ github.ref_name }}" = "develop" ]; then
-                DEPLOY_DIR="/var/www/html/homolog/pdv"
+                DEPLOY_DIR="/var/www/html/homolog/pdv-back"
                 BRANCH="develop"
             else
                 echo "Branch não permitida!"
