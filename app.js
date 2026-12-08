@@ -13,9 +13,11 @@ app.use(express.json());
 
 // Importar rotas
 const produtosRoutes = require('./src/routes/produtos.routes');
+const vendasRoutes = require('./src/routes/vendas.routes');
 
 // Registrar rotas
 app.use('/produtos', produtosRoutes);
+app.use('/vendas', vendasRoutes);
 
 // Iniciar servidor
 const PORT = 3000;
