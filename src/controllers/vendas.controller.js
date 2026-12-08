@@ -1,54 +1,48 @@
-
 const Venda = require('../models/venda');
 
-// Listar vendas
 function listar(req, res) {
-    const vendas = Venda.listarTodas();
-
-    res.json(vendas);
+    res.json(Venda.listarTodas(req.usuario.empresa_id));
 }
 
-// Buscar venda por ID
 function buscarPorId(req, res) {
     const id = Number(req.params.id);
-
-    const venda = Venda.buscarPorId(id);
-
+    const venda = Number.isSafeInteger(id) && id > 0 && Venda.buscarPorId(req.usuario.empresa_id, id);
     if (!venda) {
-        return res.status(404).json({
-            erro: 'Venda não encontrada.'
-        });
+        return res.status(404).json({ erro: 'Venda não encontrada.' });
     }
-
-    res.json(venda);
+    // Exercício: o detalhe deve devolver os mesmos itens que aparecem na confirmação da venda.
+    // Confira quais campos o modelo já entrega antes de montar a resposta.
+    res.json({ ...venda, itens: [] });
 }
 
-// Criar venda
 function criar(req, res) {
-    const { itens } = req.body;
-
-    if (!itens || itens.length === 0) {
-        return res.status(400).json({
-            erro: 'Adicione pelo menos um produto à venda.'
-        });
+    const { itens, forma_pagamento: formaPagamento } = req.body ?? {};
+    if (!Array.isArray(itens) || !itens.length) {
+        return res.status(400).json({ erro: 'Adicione pelo menos um produto à venda.' });
+    }
+    if (formaPagamento !== undefined && (typeof formaPagamento !== 'string' || !formaPagamento.trim())) {
+        return res.status(400).json({ erro: 'Informe uma forma de pagamento válida.' });
     }
 
-    const venda = Venda.criar(itens);
-
-    if (!venda) {
-        return res.status(400).json({
-            erro: 'Não foi possível realizar a venda.'
-        });
+    const quantidades = new Map();
+    for (const item of itens) {
+        const { produto_id: id, quantidade } = item ?? {};
+        const acumulada = Number.isSafeInteger(quantidade) ? (quantidades.get(id) ?? 0) + quantidade : NaN;
+        if (!Number.isSafeInteger(id) || id <= 0 || !Number.isSafeInteger(acumulada) || quantidade <= 0) {
+            return res.status(400).json({ erro: 'Informe produtos e quantidades válidos.' });
+        }
+        quantidades.set(id, acumulada);
     }
 
-    res.status(201).json({
-        mensagem: 'Venda realizada com sucesso!',
-        venda
-    });
+    const { venda, erro } = Venda.criar(req.usuario, quantidades, formaPagamento?.trim() ?? null);
+    if (erro) {
+        return res.status(400).json({ erro });
+    }
+    res.status(201).json({ mensagem: 'Venda realizada com sucesso!', venda });
 }
 
-module.exports = {
-    listar,
-    buscarPorId,
-    criar
-};
+function resumir(req, res) {
+    res.json(Venda.resumir(req.usuario.empresa_id));
+}
+
+module.exports = { listar, buscarPorId, criar, resumir };

@@ -1,61 +1,45 @@
+const db = require('../database');
 
-const produtos = [
-    {
-        id: 1,
-        empresa_id: 101,
-        nome: "Notebook",
-        categoria: "Eletrônico",
-        preco: 3500.00,
-        estoque: 10,
-        ativo: true,
-        img: ''
-    },
-    {
-        id: 2,
-        empresa_id: 101,
-        nome: "Mouse",
-        categoria: "Eletrônico",
-        preco: 89.90,
-        estoque: 25,
-        ativo: true,
-        img: ''
-    },
-    {
-        id: 3,
-        empresa_id: 102,
-        nome: "Teclado",
-        categoria: "Eletrônico",
-        preco: 149.90,
-        estoque: 15,
-        ativo: true,
-        img: ''
-    },
-    {
-        id: 4,
-        empresa_id: 102,
-        nome: "Monitor",
-        categoria: "Eletrônico",
-        preco: 1200.00,
-        estoque: 0,
-        ativo: false,
-        img: ''
-    },
-    {
-        id: 5,
-        empresa_id: 103,
-        nome: "Headset",
-        categoria: "Eletrônico",
-        preco: 199.90,
-        estoque: 8,
-        ativo: true,
-        img: ''
-    }
-];
-
-function listarTodos() {
-    return produtos;
+function serializar(produto) {
+    const { preco_centavos, ativo, ...campos } = produto;
+    return { ...campos, preco: preco_centavos / 100, ativo: Boolean(ativo) };
 }
 
-module.exports = {
-    listarTodos
-};
+function listarTodos(empresaId) {
+    return db.prepare('SELECT * FROM produto WHERE empresa_id = ? ORDER BY id')
+        .all(empresaId).map(serializar);
+}
+
+function buscarPorId(empresaId, id) {
+    return db.prepare('SELECT * FROM produto WHERE empresa_id = ? AND id = ?').get(empresaId, id);
+}
+
+function criar(empresaId, dados) {
+    const produto = db.prepare(`
+        INSERT INTO produto (empresa_id, nome, categoria, preco_centavos, estoque, ativo, img)
+        VALUES (@empresaId, @nome, @categoria, @precoCentavos, @estoque, @ativo, @img)
+        RETURNING *
+    `).get({ empresaId, ...dados });
+    return serializar(produto);
+}
+
+const atualizar = db.transaction((empresaId, id, campos) => {
+    const produto = buscarPorId(empresaId, id);
+    if (!produto) {
+        return null;
+    }
+
+    return serializar(db.prepare(`
+        UPDATE produto
+        SET nome = @nome, categoria = @categoria, preco_centavos = @precoCentavos,
+            estoque = @estoque, ativo = @ativo, img = @img
+        WHERE empresa_id = @empresaId AND id = @id
+        RETURNING *
+    `).get({ ...produto, precoCentavos: produto.preco_centavos, ...campos, empresaId, id }));
+});
+
+function editar(empresaId, id, campos) {
+    return atualizar.immediate(empresaId, id, campos);
+}
+
+module.exports = { listarTodos, buscarPorId, criar, editar };

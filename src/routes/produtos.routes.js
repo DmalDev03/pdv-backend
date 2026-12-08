@@ -1,9 +1,9 @@
 const express = require('express');
+const produtos = require('../controllers/produtos.controller');
+
 const router = express.Router();
-
-const produtosController = require('../controllers/produtos.controller');
-
-// Rota para listar produtos
-router.get('/', produtosController.listar);
+router.get('/', produtos.listar);
+router.post('/', produtos.criar);
+router.put('/:id', produtos.editar);
 
 module.exports = router;
