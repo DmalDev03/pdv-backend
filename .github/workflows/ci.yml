@@ -96,9 +96,9 @@ jobs:
                     }
                 ' "$PM2_APP" "$DEPLOY_DIR") || mostrar_falha "Falha ao consultar o estado do PM2."
 
-                # A rota protegida responde 401 quando a API está pronta e a chamada não tem token.
+                # Durante a atividade, a API responde 200 sem token.
                 if [ -n "$pid" ] && status_http=$(curl --silent --output /dev/null --write-out '%{http_code}' \
-                    --max-time 2 "http://127.0.0.1:$PORT/resumo") && [ "$status_http" = "401" ]; then
+                    --max-time 2 "http://127.0.0.1:$PORT/resumo") && [ "$status_http" = "200" ]; then
                     if [ "$pid" != "$pid_anterior" ]; then
                         verificacoes=0
                     fi
