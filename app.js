@@ -1,9 +1,10 @@
 const express = require('express');
 const cors = require('cors');
-const authRoutes = require('./src/routes/auth.routes');
+// const authRoutes = require('./src/routes/auth.routes');
 const produtosRoutes = require('./src/routes/produtos.routes');
 const vendasRoutes = require('./src/routes/vendas.routes');
-const autenticar = require('./src/middleware/autenticar');
+// const autenticar = require('./src/middleware/autenticar');
+const usarEmpresaDemo = require('./src/middleware/usarEmpresaDemo');
 const { resumir } = require('./src/controllers/vendas.controller');
 
 const app = express();
@@ -15,10 +16,12 @@ app.use(cors({
 }));
 app.use(express.json());
 
-app.use('/auth', authRoutes);
-app.use('/produtos', autenticar, produtosRoutes);
-app.use('/vendas', autenticar, vendasRoutes);
-app.get('/resumo', autenticar, resumir);
+// Atividade: login e validação de token pausados. Para reativar, restaure
+// o login e substitua usarEmpresaDemo por autenticar nas rotas abaixo.
+// app.use('/auth', authRoutes);
+app.use('/produtos', usarEmpresaDemo, produtosRoutes);
+app.use('/vendas', usarEmpresaDemo, vendasRoutes);
+app.get('/resumo', usarEmpresaDemo, resumir);
 
 app.use((erro, req, res, next) => {
     if (res.headersSent) {
