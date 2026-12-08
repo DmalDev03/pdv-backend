@@ -1,16 +1,9 @@
 const express = require('express');
 const router = express.Router();
 
-const ProdutosController = require('../controllers/produtos.controller');
+const produtosController = require('../controllers/produtos.controller');
 
-// Listar todos ou filtrar por categoria
-router.get('/', ProdutosController.listar);
-
-
-// Cadastrar produto
-router.post('/', ProdutosController.criar);
-
-// Atualizar produto
-router.put('/:id', ProdutosController.atualizar);
+// Rota para listar produtos
+router.get('/', produtosController.listar);
 
 module.exports = router;
