@@ -1,80 +1,50 @@
-
 const express = require('express');
 const cors = require('cors');
+// const authRoutes = require('./src/routes/auth.routes');
+const produtosRoutes = require('./src/routes/produtos.routes');
+const vendasRoutes = require('./src/routes/vendas.routes');
+// const autenticar = require('./src/middleware/autenticar');
+const usarEmpresaDemo = require('./src/middleware/usarEmpresaDemo');
+const { resumir } = require('./src/controllers/vendas.controller');
 
 const app = express();
 
-app.use(cors());
+app.use(cors({
+    origin: '*',
+    methods: ['GET', 'POST', 'PUT', 'DELETE', 'PATCH'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json());
 
-// // Lista de produtos
-// const produtos = [
-//     {
-//         id: 1,
-//         empresa_id: 101,
-//         nome: "Notebook",
-//         categoria: "Eletrônico",
-//         preco: 3500.00,
-//         estoque: 10,
-//         ativo: true,
-//         img: ''
-//     },
-//     {
-//         id: 2,
-//         empresa_id: 101,
-//         nome: "Mouse",
-//         categoria: "Eletrônico",
-//         preco: 89.90,
-//         estoque: 25,
-//         ativo: true,
-//         img: ''
-//     },
-//     {
-//         id: 3,
-//         empresa_id: 102,
-//         nome: "Teclado",
-//         categoria: "Eletrônico",
-//         preco: 149.90,
-//         estoque: 15,
-//         ativo: true,
-//         img: ''
-//     },
-//     {
-//         id: 4,
-//         empresa_id: 102,
-//         nome: "Monitor",
-//         categoria: "Eletrônico",
-//         preco: 1200.00,
-//         estoque: 0,
-//         ativo: false,
-//         img: ''
-//     },
-//     {
-//         id: 5,
-//         empresa_id: 103,
-//         nome: "Headset",
-//         categoria: "Eletrônico",
-//         preco: 199.90,
-//         estoque: 8,
-//         ativo: true,
-//         img: ''
-//     }
-// ];
+// Atividade: login e validação de token pausados. Para reativar, restaure
+// o login e substitua usarEmpresaDemo por autenticar nas rotas abaixo.
+// app.use('/auth', authRoutes);
+app.use('/produtos', usarEmpresaDemo, produtosRoutes);
+app.use('/vendas', usarEmpresaDemo, vendasRoutes);
+app.get('/resumo', usarEmpresaDemo, resumir);
 
-// // Rota GET /produtos
-// app.get('/produtos', (req, res) => {
-//     res.json(produtos);
-// });
-
-// Importar rotas
-const produtosRoutes = require('./src/routes/produtos.routes');
-
-// Registrar rotas
-app.use('/produtos', produtosRoutes);
-
-// Iniciar servidor
-const PORT = 3000;
-
-app.listen(PORT, () => {
-    console.log(`API rodando em http://localhost:${PORT}`);
+app.use((erro, req, res, next) => {
+    if (res.headersSent) {
+        return next(erro);
+    }
+    if (erro.type === 'entity.parse.failed') {
+        return res.status(400).json({ erro: 'JSON inválido.' });
+    }
+    if (erro.type === 'entity.too.large') {
+        return res.status(413).json({ erro: 'Corpo da requisição muito grande.' });
+    }
+    console.error(erro);
+    res.status(500).json({ erro: 'Erro interno do servidor.' });
 });
+
+if (require.main === module) {
+    const PORT = Number(process.env.PORT ?? 3000);
+    if (!Number.isInteger(PORT) || PORT < 1 || PORT > 65535) {
+        throw new Error('PORT deve ser um número inteiro entre 1 e 65535.');
+    }
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`API rodando na porta ${PORT}`);
+    });
+}
+
+module.exports = app;

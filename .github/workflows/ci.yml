@@ -24,12 +24,17 @@ jobs:
           port: 22
 
           script: |
+            set -e
             if [ "${{ github.ref_name }}" = "main" ]; then
-                DEPLOY_DIR="/var/www/html/production/pdv"
+                DEPLOY_DIR="/var/www/html/production/pdv-back"
                 BRANCH="main"
+                PM2_APP="pdv-producao"
+                PORT=3000
             elif [ "${{ github.ref_name }}" = "develop" ]; then
-                DEPLOY_DIR="/var/www/html/homolog/pdv"
+                DEPLOY_DIR="/var/www/html/homolog/pdv-back"
                 BRANCH="develop"
+                PM2_APP="pdv-homologacao"
+                PORT=3001
             else
                 echo "Branch não permitida!"
                 exit 1
@@ -55,12 +60,58 @@ jobs:
             echo "Instalando dependências..."
             npm install
 
-            echo "Reiniciando aplicação..."
-            if command -v pm2 >/dev/null 2>&1; then
-                pm2 restart pdv || pm2 start npm --name pdv -- start
-            else
+            export PORT
+            export PDV_DATABASE="$DEPLOY_DIR/database.sqlite"
+
+            echo "Iniciando ou reiniciando $PM2_APP na porta $PORT..."
+            if ! command -v pm2 >/dev/null 2>&1; then
                 echo "PM2 não está instalado!"
                 exit 1
             fi
 
-            echo "Deploy Node.js concluído!"
+            mostrar_falha() {
+                echo "$1" >&2
+                pm2 describe "$PM2_APP" || true
+                pm2 logs "$PM2_APP" --lines 30 --nostream || true
+                exit 1
+            }
+
+            if pm2 describe "$PM2_APP" >/dev/null 2>&1; then
+                pm2 restart "$PM2_APP" --update-env || mostrar_falha "Falha ao reiniciar $PM2_APP."
+            else
+                pm2 start npm --name "$PM2_APP" --cwd "$DEPLOY_DIR" -- start \
+                    || mostrar_falha "Falha ao iniciar $PM2_APP."
+            fi
+
+            echo "Aguardando $PM2_APP e a resposta da API..."
+            pid_anterior=""
+            verificacoes=0
+            for tentativa in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+                pid=$(pm2 jlist | node -e '
+                    const processos = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+                    const pdv = processos.find(processo =>
+                        processo.name === process.argv[1] && processo.pm2_env.pm_cwd === process.argv[2]);
+                    if (pdv?.pm2_env.status === "online" && pdv.pid > 0) {
+                        console.log(pdv.pid);
+                    }
+                ' "$PM2_APP" "$DEPLOY_DIR") || mostrar_falha "Falha ao consultar o estado do PM2."
+
+                # Durante a atividade, a API responde 200 sem token.
+                if [ -n "$pid" ] && status_http=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+                    --max-time 2 "http://127.0.0.1:$PORT/resumo") && [ "$status_http" = "200" ]; then
+                    if [ "$pid" != "$pid_anterior" ]; then
+                        verificacoes=0
+                    fi
+                    verificacoes=$((verificacoes + 1))
+                    if [ "$verificacoes" -ge 3 ]; then
+                        echo "Deploy Node.js concluído. $PM2_APP online (PID $pid) e API respondendo na porta $PORT."
+                        exit 0
+                    fi
+                else
+                    verificacoes=0
+                fi
+                pid_anterior="$pid"
+                sleep 2
+            done
+
+            mostrar_falha "Deploy falhou: $PM2_APP não ficou estável no diretório $DEPLOY_DIR ou a API não respondeu como esperado."
